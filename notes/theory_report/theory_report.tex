@@ -1,0 +1,790 @@
+\documentclass[a4paper,11pt]{ltjsarticle}
+\usepackage{luatexja}
+\usepackage[margin=22mm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\es}{\bm{e}_s}
+\newcommand{\esp}{\bm{e}_{s,\perp}}
+\newcommand{\avg}[1]{\left\langle #1\right\rangle}
+\newcommand{\EXPDIR}{../../output/exp08_sweep_theta_phi_l/20260702_161501}
+\newcommand{\vt}{\vartheta}
+\allowdisplaybreaks
+
+\title{傾斜スライダーモデルにおける最適協調の理論\\
+\large 中野らの弱結合摂動理論の導出と，配置角 $\theta$ への拡張による exp08 の説明}
+\author{}
+\date{2026年10月8日}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+中野・出口・松永による弱結合摂動理論（以下，中野理論）を，運動方程式から1次の流量公式まで省略なく導出し直した．
+さらに，2本のスライダーを $xy$ 面内で角度 $\theta$ だけ斜めに配置した場合へ拡張し，
+1次の位相依存流量を $O(\ell^{*-6})$ まで閉じた形で求めた．
+最適位相差の符号は主要次で
+\[
+  \kappa(\theta,\phi)=\cos\theta\left[\cos^2\phi\,(2-5\cos^2\theta)+\sin^2\phi\right]
+\]
+の符号で決まり，$\kappa<0$ で antiplectic，$\kappa>0$ で symplectic が最適となる．
+括弧内は $\theta$ について単調増加なので符号の反転は高々1回であり，
+$\theta>\theta_c=\arccos\sqrt{2/5}=50.8^\circ$ では $90^\circ$ の手前まで全ての $\phi$ で symplectic が続く．
+$\theta=90^\circ$ では鏡映対称性により $Q(\delta)=Q(-\delta)$ が厳密に成り立ち，協調の向きの優劣は消える．
+物理的には，相互作用が「2本の距離」と「2本を結ぶ線の向き」の両方に依存し，
+斜め配置では後者が勝つことによる．
+遠方場近似を外し Blake テンソルを厳密に用いた1次理論は，exp08 と協調の符号で 99.5\%
+（$\theta\le85^\circ$），反転境界でほぼ 1° 以内，最大流量の絶対値で 0.81--1.02 倍の一致を示した．
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+%======================================================================
+\section{はじめに}
+%======================================================================
+exp08 では，傾斜スライダー2本の配置角 $\theta$（2本の中心を結ぶ線が $x$ 軸となす角）を
+$0^\circ$ から $90^\circ$ まで $5^\circ$ 刻みで変え，各 $(\theta,\phi,\ell^*)$ で流量を最大にする位相差
+$\Delta$ を求めた．その結果，
+\begin{itemize}
+  \item $\theta=0$ では $\phi$ が小さいと antiplectic，大きいと symplectic（中野らの Fig.~6 と同じ），
+  \item $\theta\gtrsim 50^\circ$ では $\phi,\ell^*$ によらず symplectic（$\theta=85^\circ$ まで），
+  \item $\theta=45^\circ$ 付近で最大流量が約1桁低下し，$\theta=70^\circ$ 付近で再び増え，$\theta=90^\circ$ でほぼゼロ，
+\end{itemize}
+という特徴が得られた．本資料の目的は，これらを中野理論の延長として導出し，定量的に説明することである．
+
+第\ref{sec:model}章でモデルを定義し，第\ref{sec:nakano}章で中野理論を導出する．
+第\ref{sec:extension}章で配置角 $\theta$ への拡張を行い，
+第\ref{sec:persist}章で $\theta>50.8^\circ$ で symplectic が続く理由を示す．
+第\ref{sec:compare}章で exp08 と比較する．長い計算は付録にまとめた．
+記号計算は \texttt{derive\_symbolic.py}（sympy）で，数値比較は \texttt{make\_figures.py} で検算した．
+
+%======================================================================
+\section{モデル}\label{sec:model}
+%======================================================================
+\subsection{幾何}
+半径 $a$ のビーズ2個が，壁 $z=0$ から高さ $h$ のところで，それぞれ直線レール上を動く．
+レールの向きは $x$ 軸を $y$ 軸まわりに $\phi$ だけ回したもので，
+\begin{equation}
+  \es=(\cos\phi,0,-\sin\phi),\qquad \esp=(\sin\phi,0,\cos\phi).
+\end{equation}
+ビーズ位置は $\bm r_i=\bm c_i+s_i\es$（$s_i$ はレールに沿った変位）であり，レール中心は
+\begin{equation}
+  \bm c_1=-\frac{\ell}{2}(\cos\theta,\sin\theta,0)+h\bm e_z,\qquad
+  \bm c_2=+\frac{\ell}{2}(\cos\theta,\sin\theta,0)+h\bm e_z .
+  \label{eq:centers}
+\end{equation}
+$\theta=0$ が中野らの配置である．レールは全て $xz$ 面に平行であり，$\theta$ はレール中心の並べ方だけを変える．
+
+\subsection{力と運動}
+駆動力 $f_i$ と線形ばね $k_r$ を合わせ，ビーズ $i$ に働く力は
+\begin{equation}
+  \bm F_i=\bigl(f_i-k_r s_i\bigr)\es+\Lambda_i\esp+\Lambda_{y,i}\bm e_y,\qquad
+  f_1=f_A\cos(\omega t+\delta),\quad f_2=f_A\cos\omega t .
+  \label{eq:force}
+\end{equation}
+$\Lambda_i,\Lambda_{y,i}$ はビーズをレール上に留める拘束力である（$\theta=0$ では $\Lambda_y$ は不要）．
+ビーズ速度は壁付き移動度で
+\begin{equation}
+  \dot{\bm r}_i=\bm M_{ii}(\bm r_i)\bm F_i+\bm G(\bm r_i,\bm r_j)\bm F_j\qquad(j\neq i)
+  \label{eq:mobility}
+\end{equation}
+と与えられる．$\bm M_{ii}$ は壁補正つき自己移動度，$\bm G$ は Blake テンソル（壁付き Stokeslet）である．
+拘束力は $\esp\cdot\dot{\bm r}_i=0$，$\bm e_y\cdot\dot{\bm r}_i=0$ から決まり，$\dot s_i=\es\cdot\dot{\bm r}_i$ である．
+
+\subsection{無次元化と流量}
+$h$，$f_A$，$\mu h^2/f_A$ で無次元化し（$*$ で表す），$a^*=0.05$，$k_r^*=2$，$\omega^*=\pi$ とする．
+自由空間の自己移動度は $\gamma_0^*=1/(6\pi a^*)\simeq1.061$ である．
+壁に平行な $x$ 方向の瞬時流量（壁に垂直な半平面を通る流量）は，
+壁付き Stokeslet の遠方場の性質から
+\begin{equation}
+  q^*(t)=\frac{1}{\pi}\sum_{i=1}^{2} z_i^*\,F^*_{x,i}
+  \label{eq:q}
+\end{equation}
+となる（論文 式7）．exp08 では $F_{x,i}=(f_i-k_rs_i)\cos\phi$（拘束力を含めない）を用いた．
+周期平均流量は $Q^*=\frac{1}{T^*}\int_0^{T^*}q^*\,dt^*$ である．
+
+\subsection{協調の定義}
+孤立スライダーは相反的で有効打・回復打を持たないので，協調の名前は位相の伝播方向と流れの向きの比較で決める．
+$f_1=\cos(\omega t+\delta)$ なので，$\delta>0$ では後方（$-x$ 側）のスライダー1が位相で先行し，
+位相は流れ（$+x$）と同じ向きに伝わる．これを symplectic，$\delta<0$ を antiplectic と呼ぶ．
+流量を最大にする $\delta$ を $\Delta$ と書く．
+
+%======================================================================
+\section{中野理論の導出（$\theta=0$）}\label{sec:nakano}
+%======================================================================
+\subsection{近似}
+次の3つの近似をおく．
+\begin{enumerate}
+  \item \textbf{遠方場}：$\ell^*\gg1$ とし，相互移動度 $\bm G$ は Blake テンソルの遠方場展開の最低次だけを残す．
+  \item \textbf{一定の自己移動度}：$\bm M_{ii}\simeq\gamma_0\bm I$（壁補正を無視）．
+  \item \textbf{拘束力の無視}：$\Lambda=O(\ell^{*-3})$ であり，相互項を通じた寄与は $O(\ell^{*-6})$ なので落とす．
+\end{enumerate}
+
+\subsection{射影したダイナミクス}
+近似2,3のもとで，ビーズ $i$ に働く力はレール方向のみ $\bm F_i\simeq(f_i-k_rs_i)\es$ である．
+式\eqref{eq:mobility}をレール方向に射影すると
+\begin{equation}
+  \dot s_i=\es\cdot\dot{\bm r}_i
+  =\gamma_0\,(f_i-k_rs_i)+\widetilde C(\bm r_i,\bm r_j)\,(f_j-k_rs_j),\qquad
+  \widetilde C(\bm r_i,\bm r_j):=\es\cdot\bm G(\bm r_i,\bm r_j)\cdot\es .
+  \label{eq:sdot}
+\end{equation}
+Lorentz の相反定理 $\bm G(\bm r_2,\bm r_1)=\bm G(\bm r_1,\bm r_2)^{\mathsf T}$ より
+$\widetilde C(\bm r_2,\bm r_1)=\widetilde C(\bm r_1,\bm r_2)=:C$ で，2本に共通の1つのスカラーになる．
+
+水平変位 $\xi_i:=s_i\cos\phi$ を導入し，式\eqref{eq:sdot}に $\cos\phi$ を掛けると
+\begin{equation}
+  \dot\xi_1=\gamma_0\,(f_1\cos\phi-k_r\xi_1)+C\,(f_2\cos\phi-k_r\xi_2),\qquad
+  \dot\xi_2=\gamma_0\,(f_2\cos\phi-k_r\xi_2)+C\,(f_1\cos\phi-k_r\xi_1).
+\end{equation}
+和と差 $\xi_+:=\xi_1+\xi_2$，$\xi_-:=\xi_2-\xi_1$，$f_+:=f_1+f_2$，$f_-:=f_2-f_1$ をとると，
+$C$ の項は和では同符号，差では逆符号で足されるので
+\begin{equation}
+  \boxed{\;\dot\xi_\pm=\bigl(\gamma_0\pm C\bigr)\bigl(f_\pm\cos\phi-k_r\xi_\pm\bigr)\;}
+  \label{eq:eom}
+\end{equation}
+となる（論文 式18）．$\xi_+/2$ は2本の重心の水平変位，$\xi_-$ は $x$ 方向の間隔の変化である．
+ビーズの高さは $z_i=h-s_i\sin\phi=1-\xi_i\tan\phi$（無次元），$x$ 座標は $x_{1,2}=\mp\ell/2+\xi_{1,2}$ である．
+
+\subsection{射影相互移動度（遠方場）}
+観測点（高さ $z$）と力点（高さ $z_0$）の水平距離を $r_\parallel$，水平相対ベクトル（観測点 $-$ 力点）の $x$ 成分を $X$ とすると，
+Blake テンソルの遠方場は（付録\ref{app:blake}）
+\begin{equation}
+  G_{xx}\simeq\frac{3}{2\pi}\frac{z z_0\,X^2}{r_\parallel^5},\quad
+  G_{xz}\simeq-\frac{3}{2\pi}\frac{z z_0^2\,X}{r_\parallel^5},\quad
+  G_{zx}\simeq\frac{3}{2\pi}\frac{z^2 z_0\,X}{r_\parallel^5},\quad
+  G_{zz}\simeq-\frac{9}{4\pi}\frac{z^2z_0^2}{r_\parallel^5}.
+  \label{eq:blake_far}
+\end{equation}
+$G_{xx}=O(r_\parallel^{-3})$ が最低次で，$G_{xz},G_{zx}=O(r_\parallel^{-4})$，$G_{zz}=O(r_\parallel^{-5})$ と続く．
+$\es$ は $y$ 成分を持たないので
+\begin{equation}
+  C=\cos^2\phi\,G_{xx}-\sin\phi\cos\phi\,(G_{xz}+G_{zx})+\sin^2\phi\,G_{zz}.
+  \label{eq:Cproj}
+\end{equation}
+$\theta=0$ では $(i,j)=(1,2)$（観測点 = ビーズ1，力点 = ビーズ2）に対し $X=x_1-x_2=-(\ell+\xi_-)$，$r_\parallel=\ell+\xi_-$，
+$z=z_1$，$z_0=z_2$，$z_2-z_1=-\xi_-\tan\phi$ だから，
+\begin{equation}
+  G_{xx}=\frac{3}{2\pi}\frac{z_1z_2}{(\ell+\xi_-)^3},\qquad
+  G_{xz}+G_{zx}=\frac{3}{2\pi}\frac{z_1z_2(z_1-z_2)X}{r_\parallel^5}
+  =\frac{3}{2\pi}\frac{z_1z_2(z_2-z_1)}{(\ell+\xi_-)^4}.
+\end{equation}
+$-\sin\phi\cos\phi\,(z_2-z_1)=\sin^2\phi\,\xi_-$ に注意し，$G_{zz}$ を落とすと
+\begin{equation}
+  \boxed{\;C(t)=\frac{3}{2\pi}z_1z_2\left[\frac{\cos^2\phi}{(\ell+\xi_-)^3}
+  +\frac{\sin^2\phi\;\xi_-}{(\ell+\xi_-)^4}\right]\;}
+  \label{eq:C_nakano}
+\end{equation}
+を得る（論文 式19, B14）．第1項は水平力による水平結合，第2項は水平・鉛直の混合結合に由来する．
+
+\subsection{弱結合パラメータ}
+$z_i=O(1)$，$|\xi_-|\ll\ell$ なので $C=O(\ell^{-3})$ であり，自己移動度との比は
+$\sup|C|/\gamma_0\sim 9a^*/\ell^{*3}=:\varepsilon\ll1$ である．
+これを用いて $\xi_\pm=\xi_{\pm,0}+\xi_{\pm,1}+\cdots$（$\xi_{\pm,n}=O(\varepsilon^n)$）と展開する．
+
+\subsection{流量の厳密な分解}
+式\eqref{eq:q}に $F_{x,i}=f_i\cos\phi-k_r\xi_i$，$z_i=1-\xi_i\tan\phi$ を代入すると
+\begin{equation}
+  q=\frac1\pi\sum_i\bigl(f_i\cos\phi-k_r\xi_i\bigr)
+  -\frac{\tan\phi}{\pi}\sum_i\xi_i\bigl(f_i\cos\phi-k_r\xi_i\bigr).
+\end{equation}
+第1項の和は $f_+\cos\phi-k_r\xi_+$ で，$\avg{f_+}=0$ より周期平均は $-k_r\avg{\xi_+}$．
+第2項は，任意の $g_i$ について $g_+=g_1+g_2$，$g_-=g_2-g_1$ とおけば成り立つ恒等式
+$\sum_i\xi_ig_i=\tfrac12(\xi_+g_++\xi_-g_-)$ を用いて
+\begin{equation}
+  Q=\frac{1}{\pi}\avg{-k_r\xi_+-\frac{\tan\phi}{2}\Bigl[\xi_+\bigl(f_+\cos\phi-k_r\xi_+\bigr)
+  +\xi_-\bigl(f_-\cos\phi-k_r\xi_-\bigr)\Bigr]}
+  \label{eq:Q25}
+\end{equation}
+となる（論文 式25）．ここで $\Gamma_\pm:=\gamma_0\pm C$ とおくと，運動方程式\eqref{eq:eom}から
+$f_\pm\cos\phi-k_r\xi_\pm=\dot\xi_\pm/\Gamma_\pm$ なので
+\begin{equation}
+  Q=-\frac{k_r}{\pi}\avg{\xi_+}-\frac{\tan\phi}{2\pi}\avg{\frac{\xi_+\dot\xi_+}{\Gamma_+}+\frac{\xi_-\dot\xi_-}{\Gamma_-}}.
+\end{equation}
+さらに
+\begin{equation}
+  \frac{\xi_\pm\dot\xi_\pm}{\Gamma_\pm}=\frac{d}{dt}\left(\frac{\xi_\pm^2}{2\Gamma_\pm}\right)
+  +\frac{\xi_\pm^2}{2\Gamma_\pm^2}\dot\Gamma_\pm
+\end{equation}
+で，周期関数の時間微分の平均はゼロ，$\dot\Gamma_\pm=\pm\dot C$ だから
+\begin{equation}
+  \boxed{\;Q=-\frac{k_r}{\pi}\avg{\xi_+}
+  -\frac{\tan\phi}{4\pi}\avg{\dot C\left(\frac{\xi_+^2}{\Gamma_+^2}-\frac{\xi_-^2}{\Gamma_-^2}\right)}\;}
+  \label{eq:Qdecomp}
+\end{equation}
+を得る（論文 式29）．これは近似を含まない分解である．
+第1項は\textbf{平均位置のずれ}による流れ，第2項は結合の時間変化による補正である．
+第2項が小さいことは，$\xi_\pm^2$ が平均と2倍調和だけを含むのに対し $\dot C$ の主成分が基本調和であることから分かる．
+したがって流量は主に $\avg{\xi_+}$ が負にずれるほど大きい．
+$\avg{\xi_+}<0$ だと，ばねは $+x$ 方向のストロークを助け $-x$ 方向を妨げるので，正味の流れが $+x$ 向きに生じる．
+
+\subsection{0次解}
+$O(1)$ では $C$ が消え，式\eqref{eq:eom}は
+\begin{equation}
+  \dot\xi_{\pm,0}+\gamma_0k_r\xi_{\pm,0}=\gamma_0f_\pm\cos\phi
+  \label{eq:zeroth}
+\end{equation}
+という独立な強制緩和方程式になる．駆動力は和積公式から
+\begin{equation}
+  f_+=2\cos\tfrac{\delta}{2}\cos\bigl(\omega t+\tfrac{\delta}{2}\bigr),\qquad
+  f_-=2\sin\tfrac{\delta}{2}\sin\bigl(\omega t+\tfrac{\delta}{2}\bigr).
+\end{equation}
+$\dot x+\alpha x=b\cos(\omega t+\beta)$ の周期解は $x=\frac{b}{\sqrt{\alpha^2+\omega^2}}\cos(\omega t+\beta-\arctan\frac{\omega}{\alpha})$ なので，
+\begin{equation}
+  \xi_{+,0}=A\cos\tfrac{\delta}{2}\cos\chi,\qquad \xi_{-,0}=A\sin\tfrac{\delta}{2}\sin\chi,\qquad
+  \chi=\omega t+\tfrac{\delta}{2}-\arctan\frac{\omega}{\gamma_0k_r},\qquad
+  A=\frac{2\gamma_0\cos\phi}{\sqrt{(\gamma_0k_r)^2+\omega^2}} .
+  \label{eq:sol0}
+\end{equation}
+本パラメータでは $A\simeq0.56\cos\phi$ である．
+$\avg{\xi_{+,0}}=0$ なので，式\eqref{eq:Qdecomp}の第1項から $Q_0=0$：
+結合がなければ各スライダーは相反運動するだけで正味の輸送はない（scallop 定理）．
+
+\subsection{1次の位相依存流量}
+式\eqref{eq:eom}の $+$ 成分を $O(\varepsilon)$ まで残すと
+\begin{equation}
+  \dot\xi_{+,1}+\gamma_0k_r\xi_{+,1}=C\bigl(f_+\cos\phi-k_r\xi_{+,0}\bigr)=\frac{C}{\gamma_0}\dot\xi_{+,0},
+\end{equation}
+（2つ目の等号は式\eqref{eq:zeroth}）．周期平均をとると $\avg{\dot\xi_{+,1}}=0$ なので
+\begin{equation}
+  \boxed{\;\avg{\xi_{+,1}}=\frac{1}{k_r\gamma_0^2}\avg{C\,\dot\xi_{+,0}}\;}
+  \label{eq:shift}
+\end{equation}
+（論文 式36）．すなわち，\textbf{平均位置のずれは「結合 $C$」と「重心速度 $\dot\xi_+$」の相関}で決まる．
+式\eqref{eq:Qdecomp}の第2項は $\Gamma_\pm^{-2}=\gamma_0^{-2}(1+O(\varepsilon))$ として0次解を入れればよく，
+部分積分 $\avg{\dot C X}=-\avg{C\dot X}$ を使うと
+\begin{equation}
+  Q_\varepsilon=-\frac{1}{\pi\gamma_0^2}\avg{C\dot\xi_{+,0}}
+  +\frac{\tan\phi}{4\pi\gamma_0^2}\avg{C\,\frac{d}{dt}\bigl(\xi_{+,0}^2-\xi_{-,0}^2\bigr)}
+  =-\frac{1}{\pi\gamma_0^2}\avg{C\,\dot W_0},
+  \label{eq:Qeps}
+\end{equation}
+\begin{equation}
+  W_0:=\xi_{+,0}-\frac{\tan\phi}{4}\bigl(\xi_{+,0}^2-\xi_{-,0}^2\bigr)
+\end{equation}
+を得る（論文 式38, 39）．
+
+\subsection{周期平均の評価}
+$\vt:=\chi-\pi/2$，$A_c:=A\cos\frac{\delta}{2}$，$A_s:=A\sin\frac{\delta}{2}$，$t_\phi:=\tan\phi$ とおくと，
+\begin{equation}
+  \xi_{+,0}=-A_c\sin\vt,\qquad \xi_{-,0}=A_s\cos\vt,\qquad
+  \dot W_0=-\omega\Bigl[A_c\cos\vt+\tfrac{t_\phi}{4}A^2\sin2\vt\Bigr]
+  \label{eq:Wdot}
+\end{equation}
+（$\xi_+\dot\xi_+-\xi_-\dot\xi_-=\frac{\omega}{2}(A_c^2+A_s^2)\sin2\vt$ を用いた）．また
+$\xi_{1,2}=\frac12(\xi_+\mp\xi_-)$ より
+\begin{equation}
+  z_1z_2=1-t_\phi\xi_++t_\phi^2\xi_1\xi_2=P_0+P_1\sin\vt+P_2\cos2\vt,
+\end{equation}
+\begin{equation}
+  P_0=1+\tfrac{t_\phi^2}{8}(A_c^2-A_s^2),\qquad P_1=t_\phi A_c,\qquad P_2=-\tfrac{t_\phi^2}{8}A^2 .
+  \label{eq:P}
+\end{equation}
+これらを式\eqref{eq:Qeps}に代入して $\vt$ について平均すると（計算は第\ref{sec:extension}章と付録\ref{app:avg}で $\theta$ 一般の形で行う），
+\begin{equation}
+  Q_\varepsilon=-\frac{3\omega\cos^2\phi}{4\pi^3\gamma_0^2}\Bigl[H_1\sin\delta+H_2\sin2\delta\Bigr],
+  \label{eq:Q40}
+\end{equation}
+\begin{align}
+  H_1&=\frac{\pi A^{2}}{2\ell^{4}}(3-t_\phi^2)
+  +\frac{\pi A^{4}}{32\ell^{6}}\Bigl[\ell^{2}t_\phi^2(3-t_\phi^2)+60(1-t_\phi^2)\Bigr],\\
+  H_2&=\frac{\pi A^{4}}{32\ell^{6}}\Bigl[\ell^{2}t_\phi^2(3-t_\phi^2)-30(1-t_\phi^2)\Bigr]
+\end{align}
+を得る（論文 式40--42）．
+
+\subsection{選択則と機構}
+主要項は $H_1$ の第1項であり，$H_1>0$ なら $\sin\delta<0$（antiplectic），$H_1<0$ なら symplectic が最適である．
+符号を決める $3-t_\phi^2$ は2つの寄与の競合である：
+「3」は水平結合 $1/(\ell+\xi_-)^3$ を $\xi_-$ で微分した $-3/\ell^4$（近づくほど結合が強い）から，
+「$t_\phi^2$」は混合結合 $\sin^2\phi\,\xi_-/\ell^4$ から来る．遠方場では $\phi=60^\circ$ で反転する．
+
+選択則は式\eqref{eq:shift}から直観的に読める．$\avg{\xi_+}$ を負にするには，
+\textbf{回復ストローク（$\dot\xi_+<0$，2本とも $-x$ へ動く）のときに $C$ を大きく}すればよい．
+式\eqref{eq:Wdot}より $\dot\xi_{+,0}=-\omega A_c\cos\vt$，$\xi_{-,0}=A_s\cos\vt$ なので，
+回復ストローク中（$\cos\vt>0$）の $\xi_-$ の符号は $A_s$，つまり $\delta$ の符号と一致する：
+\begin{center}
+symplectic（$\delta>0$）：回復中に $x$ 方向の間隔が\textbf{開く}，\qquad
+antiplectic（$\delta<0$）：回復中に間隔が\textbf{縮む}．
+\end{center}
+したがって「$\xi_-$ が増えると $C$ は増えるか減るか」，すなわち $\partial C/\partial\xi_-$ の符号が最適協調を決める．
+$\theta=0,\ \phi$ 小では近いほど結合が強い（$\partial C/\partial\xi_-<0$）ので antiplectic が選ばれる．
+
+%======================================================================
+\section{配置角 $\theta$ への拡張}\label{sec:extension}
+%======================================================================
+\subsection{運動方程式は同じ形になる}
+配置\eqref{eq:centers}でもレールは $xz$ 面内にあり，力\eqref{eq:force}の主要部は $\es$ 方向である．
+$y$ 方向の拘束力 $\Lambda_y$ も相互項を通じて $O(\ell^{*-3})\times O(\ell^{*-3})$ の寄与しか持たないので，
+中野理論と同じ近似で無視できる．射影 $\widetilde C=\es\cdot\bm G\cdot\es$ も相反定理で対称なので，
+\textbf{式\eqref{eq:eom}，\eqref{eq:Qdecomp}，\eqref{eq:shift}，\eqref{eq:Qeps}はそのまま成り立ち}，
+$\theta$ は結合係数 $C$ の形だけを変える．
+
+\subsection{斜め配置での結合係数}
+ビーズ1から見たビーズ2の水平相対ベクトルは $(\ell\cos\theta+\xi_-,\ \ell\sin\theta)$ である．
+付録\ref{app:blake}の遠方場\eqref{eq:blake_far}は\textbf{任意の水平方向}について成り立ち，
+$\es$ が $y$ 成分を持たないので，必要なのは $x$ 成分（$X=-\hat x$）と水平距離
+\begin{equation}
+  \hat x=\ell\cos\theta+\xi_-,\qquad \rho^2=\hat x^2+\ell^2\sin^2\theta
+\end{equation}
+だけである．$\theta=0$ の場合と同じ手順で式\eqref{eq:Cproj}を評価すると
+（$-\sin\phi\cos\phi\,(G_{xz}+G_{zx})=\frac{3}{2\pi}z_1z_2\sin^2\phi\,\xi_-\hat x/\rho^5$），
+\begin{equation}
+  \boxed{\;C(t)=\frac{3}{2\pi}z_1z_2\;K(\xi_-),\qquad
+  K(\xi)=\frac{\cos^2\phi\,\hat x^2+\sin^2\phi\,\xi\hat x}{\rho^5}\;}
+  \label{eq:C_theta}
+\end{equation}
+となる．$\theta=0$ では $\hat x=\rho=\ell+\xi$ となり式\eqref{eq:C_nakano}に戻る．
+
+\paragraph{数値検証．}
+コード中の Blake テンソル（\texttt{blakelet\_mobility\_tensor}）で
+$\es\cdot\bm G(\bm r_1,\bm r_2)\cdot\es$ を直接計算し，$\ell^*=30$ で $\partial C/\partial\xi_-$ を差分評価したところ，
+式\eqref{eq:C_theta}から得られる値との比は
+$\theta\in\{0,30,45,60,80\}^\circ$，$\phi\in\{0,30,60\}^\circ$ で 0.94--1.03 であった．
+
+\subsection{$\xi_-$ についての展開}
+$K$ を $\xi_-$ について展開し
+\begin{equation}
+  K(\xi)=\sum_{n\ge0}\frac{k_n(\theta,\phi)}{\ell^{3+n}}\,\xi^n
+\end{equation}
+と書く．$c:=\cos\theta$ とおくと，1次の係数は次のように求まる．
+$\rho^{-5}=\ell^{-5}\bigl(1+2c\,\xi/\ell+\xi^2/\ell^2\bigr)^{-5/2}\simeq\ell^{-5}(1-5c\,\xi/\ell)$，
+$\hat x^2\simeq\ell^2c^2+2\ell c\,\xi$，$\xi\hat x\simeq\ell c\,\xi$ だから
+\begin{equation}
+  \frac{\hat x^2}{\rho^5}\simeq\frac{c^2}{\ell^3}+\frac{2c-5c^3}{\ell^4}\xi,\qquad
+  \frac{\xi\hat x}{\rho^5}\simeq\frac{c}{\ell^4}\xi .
+\end{equation}
+同様に3次まで（付録\ref{app:kernel}）：
+\begin{align}
+  k_0&=\cos^2\phi\,c^2,\\
+  k_1&=c\Bigl[\cos^2\phi\,(2-5c^2)+\sin^2\phi\Bigr]=:\kappa(\theta,\phi),\label{eq:kappa}\\
+  k_2&=\tfrac12\Bigl[\cos^2\phi\,(35c^4-25c^2+2)+\sin^2\phi\,(2-10c^2)\Bigr],\\
+  k_3&=-\tfrac52\,c\Bigl[\cos^2\phi\,(21c^4-21c^2+4)+\sin^2\phi\,(3-7c^2)\Bigr]=:\kappa_3(\theta,\phi).
+\end{align}
+$\theta=0$（$c=1$）では $k_1=-3\cos^2\phi+\sin^2\phi$，$k_3=-10\cos^2\phi+10\sin^2\phi$ となり，
+$(\ell+\xi)^{-3}$，$\xi(\ell+\xi)^{-4}$ の Taylor 係数に一致する．
+\textbf{奇数次の係数 $k_1,k_3$ はいずれも因子 $c=\cos\theta$ を持つ}ことに注意する（第\ref{sec:persist}章で重要）．
+
+\subsection{1次流量の評価}
+\paragraph{偶奇則．}
+変換 $\vt\to\pi-\vt$ のもとで $\sin\vt\to\sin\vt$，$\cos\vt\to-\cos\vt$，$\sin2\vt\to-\sin2\vt$，$\cos2\vt\to\cos2\vt$ なので，
+$z_1z_2$（式\eqref{eq:P}）は不変，$\dot W_0$（式\eqref{eq:Wdot}）は符号反転，$\xi_-^n=A_s^n\cos^n\vt$ は $(-1)^n$ 倍になる．
+したがって
+\begin{equation}
+  \avg{z_1z_2\,\xi_-^n\,\dot W_0}=0\qquad(n\ \text{偶数})
+\end{equation}
+であり，\textbf{$k_0,k_2$ は流量に寄与せず，寄与は $k_1$（$\ell^{-4}$）と $k_3$（$\ell^{-6}$）から来る}．
+$O(\ell^{-5})$ の寄与は存在しない．
+
+\paragraph{結果．}
+付録\ref{app:avg}の計算により，論文と同じ精度（$A^4/\ell^6$ まで）で
+\begin{equation}
+  \boxed{\;Q_\varepsilon=\hat Q\Bigl\{\Bigl[\kappa\,(1+\epsilon_A)+\tfrac{3A^2}{8\ell^2}\kappa_3\Bigr]\sin\delta
+  +\Bigl[\epsilon_A\,\kappa-\tfrac{3A^2}{16\ell^2}\kappa_3\Bigr]\sin2\delta\Bigr\}\;}
+  \label{eq:Qtheta}
+\end{equation}
+\begin{equation*}
+  \hat Q=\frac{3\omega A^2}{8\pi^2\gamma_0^2\ell^4},\qquad \epsilon_A=\frac{A^2\tan^2\phi}{16}
+\end{equation*}
+を得る．$\theta=0$ では論文の式\eqref{eq:Q40}に一致する（sympy で確認．差は論文が保持していない $A^6/\ell^6$ 項のみ）．
+$\cos\delta$ 型の項は現れず，1次流量は $\delta$ の奇関数である．
+
+\subsection{主要次の選択則と反転境界}
+$\epsilon_A\le0.02$ と小さく，遠方場では $\kappa_3$ 項も $\ell^{-2}$ だけ小さいので，主要次では
+\begin{equation}
+  Q_\varepsilon\simeq\hat Q\,\kappa(\theta,\phi)\sin\delta .
+\end{equation}
+\begin{center}
+\fbox{\;$\kappa<0\Rightarrow\Delta\simeq-\pi/2$（antiplectic），\qquad
+$\kappa>0\Rightarrow\Delta\simeq+\pi/2$（symplectic），\qquad $Q_{\max}\simeq\hat Q|\kappa|$\;}
+\end{center}
+$\theta=0$ では $\kappa=-\cos^2\phi(3-\tan^2\phi)$ で，中野理論の選択則に一致する．
+反転境界は $\kappa=0$，すなわち
+\begin{equation}
+  \tan^2\phi_{\rm crit}=5\cos^2\theta-2 .
+  \label{eq:boundary}
+\end{equation}
+$\theta=0$ で $60^\circ$，$\theta=45^\circ$ で $35.3^\circ$ と下がり，$\theta>\theta_c=\arccos\sqrt{2/5}=50.8^\circ$ では解がない．
+
+\subsection{物理的解釈：距離・向き・鉛直の3つの効果}
+水平結合 $\hat x^2/\rho^5=\cos^2\alpha/\rho^3$（$\alpha$ は2本を結ぶ線が $x$ 軸となす角）を $\xi_-$ で微分すると，
+\begin{equation}
+  \ell^4\frac{\partial}{\partial\xi_-}\frac{\hat x^2}{\rho^5}\bigg|_{\xi_-=0}
+  =\underbrace{-3\cos^3\theta}_{\text{距離}}+\underbrace{2\cos\theta\sin^2\theta}_{\text{向き}}
+  =\cos\theta\,(2-5\cos^2\theta).
+\end{equation}
+（距離の項は $\rho^{-3}$ の微分 $-3\rho^{-4}\partial\rho/\partial\xi=-3c/\ell^4$ に $\cos^2\alpha=c^2$ を掛けたもの，
+向きの項は $\cos^2\alpha$ の微分 $2c(1-c^2)/\ell$ に $\rho^{-3}=\ell^{-3}$ を掛けたもの．）
+\begin{itemize}
+  \item \textbf{距離の効果}（$-3\cos^3\theta$）：$x$ 方向の間隔が開くと $\rho$ が伸び，結合が弱まる．antiplectic を選ぶ．
+  \item \textbf{向きの効果}（$+2\cos\theta\sin^2\theta$）：$x$ 方向の間隔が開くと2本を結ぶ線が $x$ 軸（力の向き）に揃い，
+  $\cos^2\alpha$ が増えて結合が強まる．symplectic を選ぶ．
+  \item \textbf{鉛直の効果}（$+\sin^2\phi\cos\theta$）：中野理論の $\tan^2\phi$ 項．symplectic を選ぶ．
+\end{itemize}
+$\theta=0$ では向きの効果がゼロで，距離の効果だけが残る．斜めにすると向きの効果が育ち，
+$\theta>\theta_c$ で距離の効果を上回る（図\ref{fig:terms}左）．すると「回復ストローク中に結合を強める」ための
+$\xi_-$ の符号が反転し，最適協調が antiplectic から symplectic に入れ替わる．
+式\eqref{eq:shift}に主要項を入れると
+$\avg{\xi_{+,1}}=-\frac{3\omega A^2}{8\pi k_r\gamma_0^2\ell^4}\,\kappa\sin\delta$ となり，
+平均位置が負にずれる条件が $\kappa\sin\delta>0$ であることが直接確かめられる．
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.48\linewidth]{figures/fig_mechanism_terms.pdf}\hfill
+  \includegraphics[width=0.48\linewidth]{figures/fig_q_delta_theory.pdf}
+  \caption{左：水平結合の $\xi_-$ 微分の内訳（$\phi=0$）．距離の効果と向きの効果の和が
+  $\theta_c=50.8^\circ$ で符号を変える．右：遠方場の結合係数\eqref{eq:C_theta}を展開せず数値求積した1次理論の
+  $Q_\varepsilon(\delta)$（$\phi=0,\ \ell^*=4$）．$\theta$ が $\theta_c$ を越えると $\sin\delta$ の振幅が反転する．}
+  \label{fig:terms}
+\end{figure}
+
+%======================================================================
+\section{$\theta>50.8^\circ$ で symplectic が続く理由}\label{sec:persist}
+%======================================================================
+反転が1回起きることは前章で示した．ここでは「一度 symplectic になったら $90^\circ$ の手前までそのまま」であることを示す．
+
+\subsection{主要次：反転は高々1回}
+$\kappa=\cos\theta\cdot B(\theta,\phi)$，$B:=\cos^2\phi\,(2-5\cos^2\theta)+\sin^2\phi$ と分ける．
+\begin{enumerate}
+  \item $0\le\theta<90^\circ$ で $\cos\theta>0$．
+  \item $\partial B/\partial\theta=10\cos^2\phi\cos\theta\sin\theta\ge0$ なので，$B$ は $\theta$ について\textbf{単調増加}．
+  よって $B=0$ となる $\theta$ は高々1つで，一度 $B>0$ になれば以後ずっと正．
+  \item $\cos^2\theta<2/5$ では $\cos^2\phi(2-5\cos^2\theta)\ge0$，$\sin^2\phi\ge0$ で，両者が同時にゼロにならないので $B>0$．
+\end{enumerate}
+したがって $\theta_c<\theta<90^\circ$ では\textbf{全ての $\phi$ で $\kappa>0$，すなわち symplectic}である（図\ref{fig:persist}左）．
+
+物理的には，向きの効果と距離の効果の比
+\begin{equation}
+  \frac{2\cos\theta\sin^2\theta}{3\cos^3\theta}=\frac23\tan^2\theta
+\end{equation}
+が $\theta$ について単調に増え，$\theta\to90^\circ$ で発散する（図\ref{fig:persist}右）．
+つまり向きの効果は一度距離の効果に勝つと，その後も勝ち続ける．
+これに加え，鉛直の効果はどの $\theta$ でも symplectic 側に働く．
+距離の効果を復活させる要因が $\theta$ を増やしても現れないことが，「ずっと symplectic」の理由である．
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_persistence.pdf}
+  \caption{(a) 符号を決める括弧 $B=\kappa/\cos\theta$．どの $\phi$ でも単調増加で，$\theta_c$（赤破線）以降は全て正．
+  (b) 向きの効果と距離の効果の比 $\frac23\tan^2\theta$．$\theta_c$ で1を越え，以後単調に増える．}
+  \label{fig:persist}
+\end{figure}
+
+\subsection{$O(\ell^{*-6})$ の補正でも反転しない}
+式\eqref{eq:Qtheta}の $\sin\delta$ の係数 $b_1=\kappa(1+\epsilon_A)+\frac{3A^2}{8\ell^2}\kappa_3$ を
+$\theta\in(51^\circ,90^\circ)$，$\phi\in[0,90^\circ)$ で調べると，$b_1/\cos\theta$ の最小値は
+$\ell^*=0.8$ で 0.16，$1.0$ で 0.32，$1.5$ で 0.15，$4$ で 0.04，$8$ で 0.02 で，常に正であった．
+$\kappa_3$ は $\theta_c$ 付近では symplectic を強め，$\theta\to90^\circ$ では弱めるが，
+$\theta\to90^\circ$ の極限で $b_1/\cos\theta\to(2\cos^2\phi+\sin^2\phi)(1+\epsilon_A)-\frac{15A^2}{16\ell^2}(4\cos^2\phi+3\sin^2\phi)$
+が正である条件は $\phi=0$ で $\ell^*>0.77$ であり，exp08 の範囲（$\ell^*\ge0.8$）を満たす．
+遠方場展開を使わない厳密な Blake テンソルでの1次理論（第\ref{sec:compare}章）でも，$\theta\ge55^\circ$ は全て symplectic である．
+
+\subsection{$\theta=90^\circ$：対称性による縮退}
+$\theta\to90^\circ$ では $\kappa\propto\cos\theta\to0$ で，選択の強さ（$Q_{\max}\propto|\kappa|$）は弱まる．
+$\theta=90^\circ$ ちょうどでは次の厳密な結果がある．
+\begin{quote}
+\textbf{命題．}$\theta=90^\circ$ では，拘束力やビーズの近接効果を含む完全なモデルで $Q(\delta)=Q(-\delta)$ が成り立つ．
+\end{quote}
+証明は付録\ref{app:sym}（$y\to-y$ 鏡映で2本が入れ替わり，位相差 $\delta$ が $-\delta$ に写る）．
+したがって $\theta=90^\circ$ では symplectic と antiplectic は等価であり，どちらが選ばれるかに物理的意味はない．
+1次理論の中でも，$\theta=90^\circ$ では $K(\xi)=(\cos^2\phi+\sin^2\phi)\xi^2/(\xi^2+\ell^2)^{5/2}$ が偶関数となり，
+偶奇則によって $Q_\varepsilon\equiv0$ となる（数値求積で $|Q_\varepsilon|<10^{-19}$ を確認）．
+$\theta=90^\circ$ に残る小さな流量（exp08 で $Q_{\max}\sim10^{-6}$）は $\delta$ の偶関数で，結合について2次以上の効果である．
+
+まとめると，$\theta_c<\theta<90^\circ$ で symplectic が優位なのは
+(i) 符号を決める括弧 $B$ が単調増加で再反転しないこと，
+(ii) 全体の大きさ $\cos\theta$ は $90^\circ$ でのみゼロになること，による．
+$90^\circ$ では対称性により優劣が消える．
+
+%======================================================================
+\section{exp08 との比較}\label{sec:compare}
+%======================================================================
+\subsection{比較する理論}
+\begin{enumerate}
+  \item[(a)] \textbf{解析式}：式\eqref{eq:kappa}--\eqref{eq:boundary}．
+  \item[(b)] \textbf{遠方場1次理論}：式\eqref{eq:C_theta}を展開せずに式\eqref{eq:Qeps}を数値求積したもの．
+  \item[(c)] \textbf{厳密核1次理論}：(b) の $C$ を，遠方場近似を使わない厳密な射影
+  $\es\cdot\bm G(\bm r_1,\bm r_2)\cdot\es$（コードと同じ Blake テンソル）に置き換えたもの．
+  結合について1次・自己移動度一定・拘束力無視という近似は (b) と同じである．
+\end{enumerate}
+exp08 は RK45，10周期積分のうち後半5周期の平均，$\delta$ を3600点で掃引した結果である（拘束力は流量に含めない）．
+
+\subsection{協調の符号}
+図\ref{fig:kappa}に $\kappa$ の符号と exp08 の協調の符号を重ねた．どの $\ell^*$ でも $\theta\ge55^\circ$ で全面 symplectic，
+境界の形も式\eqref{eq:boundary}に沿っている．
+$\Delta$ の符号の一致率は，(b) で全体 92\%（$\ell^*=8$ で 98\%），
+(c) で $\theta\le85^\circ$ の全点の 99.5\%（$\ell^*=0.8$ と $8$ で 100\%）であった．
+$\theta=90^\circ$ の不一致は第\ref{sec:persist}章の縮退による．
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_kappa_vs_exp08.pdf}
+  \caption{$\kappa(\theta,\phi)$ の符号（背景：赤 = symplectic，青 = antiplectic），
+  理論境界 $\tan^2\phi=5\cos^2\theta-2$（実線），$\theta_c=50.8^\circ$（点線）と，
+  exp08 の最適協調（$\triangle$ symplectic，$\triangledown$ antiplectic）．$\theta=90^\circ$ の符号の乱れは対称性による縮退．}
+  \label{fig:kappa}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_delta_map_theory_vs_exp08.pdf}
+  \caption{$(\ell^*,\phi)$ 面の最適位相差 $\Delta/\pi$．上段：遠方場1次理論 (b)，中段：厳密核1次理論 (c)，下段：exp08．
+  黒線は $\Delta=0$ の反転境界．(c) は $\theta=45^\circ$ の境界の凹みまで再現する．}
+  \label{fig:dmap}
+\end{figure}
+
+\subsection{反転境界 $\phi_{\rm crit}(\theta)$}
+表\ref{tab:boundary}・図\ref{fig:boundary}に示す．解析式 (a) は全体に高めに出るが，形は一致する．
+(c) は表の点では $\ell^*=4,\ \theta=15^\circ$（1格子 = 5° のずれ）を除き，exp08 と 1° 以内で一致する．
+$O(\ell^{*-6})$ 補正（式\eqref{eq:Qtheta}）では中距離のずれはほとんど縮まないのに対し，(c) では解消することから，
+\textbf{(a) と exp08 のずれの主因は遠方場展開の打ち切り}（特に $\sin^2\phi\,G_{zz}$ の省略．
+$\xi_-$ 微分で比べると主要な鉛直項に対し $7.5/\ell^{*2}$ の大きさを持つ）であり，
+結合の1次近似・拘束力の無視・自己移動度の壁補正の無視ではないと分かる．
+
+\begin{table}[h]
+  \centering
+  \caption{反転境界 $\phi_{\rm crit}$ [deg]．(c) と exp08 は $\phi$ 方向の符号変化の線形補間（5°刻み）．}
+  \label{tab:boundary}
+  \begin{tabular}{lccccccc}
+    \toprule
+    $\theta$ [deg] & 0 & 15 & 30 & 40 & 45 & 50 & $\ge55$\\
+    \midrule
+    (a) 解析式 \eqref{eq:boundary} & 60.0 & 58.5 & 52.9 & 44.0 & 35.3 & 14.4 & なし\\
+    \midrule
+    (c) 厳密核 $\ell^*=0.8$ & 46.9 & 46.9 & 41.7 & 31.8 & 26.6 & 11.5 & なし\\
+    exp08 $\ell^*=0.8$ & 47.5 & 47.5 & 42.5 & 32.5 & 27.5 & 12.5 & なし\\
+    \midrule
+    (c) 厳密核 $\ell^*=4$ & 52.4 & 52.3 & 42.3 & 32.3 & 22.1 & なし & なし\\
+    exp08 $\ell^*=4$ & 52.5 & 47.5 & 42.5 & 32.5 & 22.5 & なし & なし\\
+    \midrule
+    (c) 厳密核 $\ell^*=8$ & 57.5 & 57.5 & 47.6 & 42.5 & 32.4 & 6.7 & なし\\
+    exp08 $\ell^*=8$ & 57.5 & 57.5 & 47.5 & 42.5 & 32.5 & 7.5 & なし\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_boundary_theory_vs_exp08.pdf}
+  \caption{反転境界 $\phi_{\rm crit}(\theta)$．(a) 解析式（黒線）と exp08（点），(b) 厳密核1次理論（線）と exp08（点）．}
+  \label{fig:boundary}
+\end{figure}
+
+\subsection{最大流量}
+$\phi=0$ では式\eqref{eq:Qtheta}より $Q_{\max}(\theta)/Q_{\max}(0)=|\cos\theta(2-5\cos^2\theta)|/3$ と予測される．
+表\ref{tab:qmax}・図\ref{fig:qmax}のとおり，$\ell^*=8$ では数\%以内で一致し，近距離でも形は保たれる．
+\begin{itemize}
+  \item $\theta=45^\circ$ での約1桁の低下：距離と向きの効果がほぼ打ち消すため．
+  \item $\theta_c=50.8^\circ$ で極小（反転点）．
+  \item symplectic 側の極大：$\frac{d}{d\theta}[\cos\theta(5\cos^2\theta-2)]=0$ より $\cos\theta=1/\sqrt{15}$，$\theta=68.6^\circ$（exp08 では $70^\circ$）．
+  \item $\theta=90^\circ$ でほぼゼロ：$\cos\theta=0$ で1次の寄与が消えるため．
+\end{itemize}
+絶対値は，遠方場理論 (b) に対する exp08 の比が $\ell^*=8$ で 0.85，$\ell^*=0.8$ で 0.013 と近距離で大きく外れるが，
+厳密核理論 (c) に対しては $\theta=0,\phi=0$ で 0.81（$\ell^*=0.8$）--1.02（$\ell^*=8$），
+$\theta\le85^\circ$ の全点の中央値で 0.91--1.01 であった．
+近距離での残りの差（約1--2割）は，自己移動度の壁補正・拘束力・結合の2次以上の効果と考えられる．
+
+\begin{table}[h]
+  \centering
+  \caption{$\phi=0$ における $Q_{\max}(\theta)/Q_{\max}(0)$．}
+  \label{tab:qmax}
+  \begin{tabular}{lcccccccc}
+    \toprule
+    $\theta$ [deg] & 30 & 45 & 50 & 55 & 60 & 70 & 80 & 85\\
+    \midrule
+    理論 $|\kappa|/3$ & 0.505 & 0.118 & 0.014 & 0.068 & 0.125 & 0.161 & 0.107 & 0.057\\
+    exp08 $\ell^*=8$  & 0.496 & 0.106 & 0.002 & 0.079 & 0.135 & 0.168 & 0.111 & 0.059\\
+    exp08 $\ell^*=4$  & 0.474 & 0.076 & 0.027 & 0.107 & 0.160 & 0.186 & 0.119 & 0.063\\
+    exp08 $\ell^*=0.8$& 0.388 & 0.081 & 0.015 & 0.035 & 0.065 & 0.082 & 0.053 & 0.028\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.49\linewidth]{figures/fig_qmax_phi0_vs_theta.pdf}\hfill
+  \includegraphics[width=0.49\linewidth]{figures/fig_phistar_vs_theta.pdf}
+  \caption{左：$\phi=0$ での $Q_{\max}(\theta)/Q_{\max}(0)$ と理論 $|\kappa(\theta,0)|/3$．
+  右：固定 $\ell^*$ での最適 $\phi^*$ と理論 $\arg\max_\phi\cos^2\phi\,|\kappa|$．}
+  \label{fig:qmax}
+\end{figure}
+
+\subsection{全体最適 $(\phi^*,\ell^*)$ の $\theta$ 依存}
+exp08 の全体最適（図\ref{fig:global}）では，$\theta=50$--$65^\circ$ で $\phi^*$ が $45\to40\to30\to10^\circ$ と0から外れる．
+これは，$\phi=0$ では $\kappa$ が $\theta_c$ 付近でほぼゼロになる一方，
+$Q_{\max}\propto A^2|\kappa|\propto\cos^2\phi\,|\kappa(\theta,\phi)|$ であり，
+$\phi$ を大きくすると鉛直の効果 $\sin^2\phi\cos\theta$ が symplectic 側の結合を補うためである．
+$\cos^2\phi|\kappa|$ を最大にする $\phi$ は $\theta=50^\circ$ で $47^\circ$ となり，exp08 の $45^\circ$ とよく合う（図\ref{fig:qmax}右）．
+$\ell^*$ は全 $\theta$ で最小値 0.8 が最適で，結合が $\ell^{*-4}$ で強まることと整合する．
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.5\linewidth]{\EXPDIR/global_opt_vs_theta.png}
+  \caption{exp08 の全体最適 $(\phi^*,\ell^*,Q^*)$ の $\theta$ 依存．}
+  \label{fig:global}
+\end{figure}
+
+%======================================================================
+\section{まとめと今後の課題}
+%======================================================================
+\begin{enumerate}
+  \item 中野理論では，流量は平均位置のずれ $-k_r\avg{\xi_+}/\pi$ で決まり，平均位置のずれは $\avg{C\dot\xi_+}$ で決まる．
+  回復ストロークで結合が強くなる位相差が選ばれ，$\theta=0$ での選択則は $3-\tan^2\phi$ の符号で決まる．
+  \item 配置角 $\theta$ を入れても運動方程式と流量公式は同じ形で，結合係数だけが式\eqref{eq:C_theta}に変わる．
+  1次流量は $O(\ell^{*-6})$ まで式\eqref{eq:Qtheta}で与えられ，選択則は $\kappa$ の符号に一般化される．
+  \item 斜め配置では「2本を結ぶ線の向き」による結合の増加が「距離」による減少に勝ち，$\theta>50.8^\circ$ で symplectic になる．
+  符号を決める括弧は $\theta$ について単調増加なので再反転せず，$90^\circ$ の手前まで symplectic が続く．
+  $90^\circ$ では鏡映対称性により優劣が消える．
+  \item 厳密な Blake テンソルを使った1次理論は，exp08 の協調の符号（99.5\%），反転境界（1° 以内），
+  最大流量（0.8--1.0 倍）を再現し，反転境界もほぼ 1° 以内で一致する．解析式とのずれは遠方場展開の打ち切りによる．
+\end{enumerate}
+
+\paragraph{今後の課題．}
+\begin{itemize}
+  \item 解析式に $G_{zz}$ と $G_{xx}$ の次の項を入れ，中距離の境界を解析的に再現する．
+  \item 流量に拘束力を含めた exp09 との比較．本理論は流量に拘束力を含めない exp08 に対応する．
+  \item 機構の直接確認：中野らの Fig.~7(b) と同様に，$\avg{\xi_+}$ を最小にする位相差が $\Delta$ と一致するかを exp08 でも確かめる．
+  \item 2次元配列（例えば $3\times3$）への示唆：$x$ 方向の隣接対は（$\phi$ が小さければ）antiplectic，
+  $\theta>50.8^\circ$ の斜め方向の隣接対は symplectic を好むので，$(\Delta_x,\Delta_y)$ の最適化では方向ごとに選択則が異なると予想される．
+  ただし多体では相互作用の重ね合わせになるので，各隣接対の $\kappa$ を足し合わせた評価が出発点になる．
+\end{itemize}
+
+\appendix
+%======================================================================
+\section{Blake テンソルの遠方場展開（任意の水平方向）}\label{app:blake}
+%======================================================================
+コードの Blake テンソル（$\mu=1$）は，観測点 $\bm r$，力点 $\bm r_0$（高さ $z_0$）に対し
+\begin{equation}
+  8\pi G_{ij}=\frac{\delta_{ij}}{\rho}+\frac{\rho_i\rho_j}{\rho^3}-\frac{\delta_{ij}}{R}-\frac{R_iR_j}{R^3}
+  +2z_0^2\Bigl(\frac{P_{ij}}{R^3}-\frac{3R_i\widetilde R_j}{R^5}\Bigr)
+  -2z_0\Bigl(\frac{P_{ij}R_z+P_{j3}R_i-\delta_{i3}\widetilde R_j}{R^3}-\frac{3R_iR_z\widetilde R_j}{R^5}\Bigr)
+\end{equation}
+である．$\bm\rho=\bm r-\bm r_0=(X,Y,z-z_0)$，$\bm R=(X,Y,z+z_0)$，$\widetilde{\bm R}=(X,Y,-(z+z_0))$，
+$P=\mathrm{diag}(1,1,-1)$．水平距離を $r=\sqrt{X^2+Y^2}$ とし，$z,z_0\ll r$ で展開する．
+基本となる展開は
+\begin{equation}
+  \frac1\rho-\frac1R\simeq\frac{(z+z_0)^2-(z-z_0)^2}{2r^3}=\frac{2zz_0}{r^3},\qquad
+  \frac1{\rho^3}-\frac1{R^3}\simeq\frac{3}{2r^5}\cdot4zz_0=\frac{6zz_0}{r^5}.
+\end{equation}
+
+\paragraph{$G_{xx}$．}各項を $O(r^{-3})$ まで書くと
+\begin{align*}
+  \text{Stokeslet}-\text{鏡像}&:\ \frac{2zz_0}{r^3}+\frac{6zz_0X^2}{r^5},\\
+  \text{source doublet}&:\ 2z_0^2\Bigl(\frac1{r^3}-\frac{3X^2}{r^5}\Bigr),\\
+  -\text{Stokes dipole}&:\ -2z_0(z+z_0)\Bigl(\frac1{r^3}-\frac{3X^2}{r^5}\Bigr).
+\end{align*}
+$1/r^3$ の項は $2zz_0+2z_0^2-2zz_0-2z_0^2=0$ と打ち消し，$X^2/r^5$ の項は
+$6zz_0-6z_0^2+6zz_0+6z_0^2=12zz_0$ が残る．よって
+\begin{equation}
+  G_{xx}=\frac{12zz_0X^2}{8\pi r^5}=\frac{3}{2\pi}\frac{zz_0X^2}{r^5}+O(r^{-5}).
+\end{equation}
+$Y$ は $r$ を通じてのみ入り，結果は水平方向によらない形 $\propto X^2/r^5=\cos^2\alpha/r^3$ になる．
+
+\paragraph{$G_{xz},\,G_{zx}$．}同様に $O(r^{-4})$ まで展開すると（$X$ に比例する項のみ）
+\begin{align*}
+  G_{xz}&:\ \frac{Xz_0}{r^5}\Bigl[(-2r^2+9z^2+3z_0^2)+6z_0(z+z_0)+(2r^2-9z^2-18zz_0-9z_0^2)\Bigr]=-\frac{12Xzz_0^2}{r^5},\\
+  G_{zx}&:\ \frac{Xz_0}{r^5}\Bigl[(-2r^2+9z^2+3z_0^2)-6z_0(z+z_0)+(2r^2+3z^2+6zz_0+3z_0^2)\Bigr]=+\frac{12Xz^2z_0}{r^5}
+\end{align*}
+（各角括弧の3項は順に Stokeslet$-$鏡像，source doublet，$-$Stokes dipole）．$1/r^3$ の項（$\mp2Xz_0r^2/r^5$）は打ち消す．
+$8\pi$ で割って式\eqref{eq:blake_far}を得る．同じ手順で $G_{zz}=-\frac{9}{4\pi}\frac{z^2z_0^2}{r^5}$ も得られる．
+以上は sympy でも確認した（\texttt{derive\_symbolic.py}）．
+
+\paragraph{射影．}$(i,j)=(1,2)$ では $X=x_1-x_2=-\hat x$，$z=z_1$，$z_0=z_2$ なので
+\begin{equation}
+  G_{xz}+G_{zx}=\frac{3}{2\pi}\frac{z_1z_2(z_1-z_2)X}{r^5}=\frac{3}{2\pi}\frac{z_1z_2(z_2-z_1)\hat x}{\rho^5},
+\end{equation}
+$z_2-z_1=-\xi_-\tan\phi$ を用いて
+$-\sin\phi\cos\phi\,(G_{xz}+G_{zx})=\frac{3}{2\pi}z_1z_2\,\sin^2\phi\,\xi_-\hat x/\rho^5$．
+これと $\cos^2\phi\,G_{xx}$ を合わせて式\eqref{eq:C_theta}を得る．
+
+%======================================================================
+\section{結合核の展開}\label{app:kernel}
+%======================================================================
+$u:=\xi/\ell$，$c=\cos\theta$ とすると
+\begin{equation}
+  \frac{\hat x}{\ell}=c+u,\qquad \frac{\rho^2}{\ell^2}=1+2cu+u^2,\qquad
+  \ell^3K=\frac{\cos^2\phi\,(c+u)^2+\sin^2\phi\,u(c+u)}{(1+2cu+u^2)^{5/2}} .
+\end{equation}
+$(1+2cu+u^2)^{-5/2}=\sum_n C_n^{(5/2)}(-c)\,u^n$（Gegenbauer 多項式の母関数）であり，
+\begin{equation}
+  C_0^{(5/2)}=1,\quad C_1^{(5/2)}(-c)=-5c,\quad C_2^{(5/2)}(-c)=\tfrac52(7c^2-1),\quad
+  C_3^{(5/2)}(-c)=-\tfrac{35}{2}c\,(3c^2-1)
+\end{equation}
+（$C_n^{(\lambda)}$ は $(1-2xt+t^2)^{-\lambda}=\sum_nC_n^{(\lambda)}(x)t^n$ で定義され，ここでは $x=-c$，$\lambda=5/2$）．
+分子 $\cos^2\phi(c^2+2cu+u^2)+\sin^2\phi(cu+u^2)$ と掛けて
+$u^n$ の係数を集めると本文の $k_0$--$k_3$ を得る．例えば $u^1$ の係数は
+$\cos^2\phi(2c-5c^3)+\sin^2\phi\,c=\kappa$ である．
+
+%======================================================================
+\section{周期平均の詳細}\label{app:avg}
+%======================================================================
+必要な平均は
+\begin{equation}
+  \avg{\cos^2\vt}=\tfrac12,\quad \avg{\cos^4\vt}=\tfrac38,\quad \avg{\sin^2\vt\cos^2\vt}=\tfrac18,\quad
+  \avg{\cos2\vt\cos^2\vt}=\tfrac14,\quad \avg{\sin\vt\cos\vt\sin2\vt}=\tfrac14
+\end{equation}
+である．$C=\frac{3}{2\pi}z_1z_2\sum_nk_n\xi_-^n/\ell^{3+n}$ のうち，偶奇則により $n=1,3$ のみ残る．
+
+\paragraph{$k_1$ の寄与（$\ell^{-4}$）．}
+$\xi_-=A_s\cos\vt$ と式\eqref{eq:Wdot}，\eqref{eq:P}から
+\begin{align}
+  \avg{z_1z_2\,\xi_-\dot W_0}
+  &=-\omega A_s\Bigl[P_0A_c\avg{\cos^2\vt}+P_1\tfrac{t_\phi}{4}A^2\avg{\sin\vt\cos\vt\sin2\vt}+P_2A_c\avg{\cos2\vt\cos^2\vt}\Bigr]\nonumber\\
+  &=-\frac{\omega}{2}A_cA_s\Bigl[P_0+\tfrac{t_\phi^2}{8}A^2+\tfrac12P_2\Bigr]
+  =-\frac{\omega}{2}A_cA_s\Bigl[1+\tfrac{t_\phi^2}{8}(A_c^2-A_s^2)+\tfrac{t_\phi^2}{16}A^2\Bigr].
+\end{align}
+（$\sin\vt$ の奇数次や $\cos\vt$ の奇数次を含む他の積は平均ゼロ．）
+$A_cA_s=\frac{A^2}{2}\sin\delta$，$A_c^2-A_s^2=A^2\cos\delta$，$\sin\delta\cos\delta=\frac12\sin2\delta$ を用いると，
+$Q_\varepsilon=-\frac{1}{\pi\gamma_0^2}\cdot\frac{3}{2\pi}\frac{k_1}{\ell^4}\avg{z_1z_2\xi_-\dot W_0}$ は
+\begin{equation}
+  Q_\varepsilon^{(1)}=\hat Q\,\kappa\Bigl[(1+\epsilon_A)\sin\delta+\epsilon_A\sin2\delta\Bigr].
+\end{equation}
+
+\paragraph{$k_3$ の寄与（$\ell^{-6}$）．}
+$\xi_-^3=A_s^3\cos^3\vt$ であり，論文と同じ精度（$A^4$ まで）では $P_0\simeq1$ の項だけを残せばよい：
+\begin{equation}
+  \avg{\xi_-^3\dot W_0}\simeq-\omega A_cA_s^3\avg{\cos^4\vt}=-\frac{3\omega}{8}A_cA_s^3,\qquad
+  A_cA_s^3=\frac{A^4}{4}\Bigl(\sin\delta-\tfrac12\sin2\delta\Bigr).
+\end{equation}
+よって
+\begin{equation}
+  Q_\varepsilon^{(3)}=\frac{9\omega A^4\kappa_3}{64\pi^2\gamma_0^2\ell^6}\Bigl(\sin\delta-\tfrac12\sin2\delta\Bigr)
+  =\hat Q\,\frac{3A^2}{8\ell^2}\kappa_3\Bigl(\sin\delta-\tfrac12\sin2\delta\Bigr).
+\end{equation}
+$Q_\varepsilon^{(1)}+Q_\varepsilon^{(3)}$ が式\eqref{eq:Qtheta}である．
+$\theta=0$ では $\kappa=-\cos^2\phi(3-t_\phi^2)$，$\kappa_3=-10\cos^2\phi(1-t_\phi^2)$ で，
+$-\frac{3\omega\cos^2\phi}{4\pi^3\gamma_0^2}\cdot\frac{\pi A^2}{2\ell^4}=-\hat Q\cos^2\phi$ に注意すると論文の $H_1,H_2$ が再現される．
+sympy で $A^6$ まで含めて計算すると，さらに $\sin3\delta$ 項 $\propto A^6t_\phi^2\kappa_3/\ell^6$ などが現れるが，本パラメータでは無視できる．
+
+%======================================================================
+\section{$\theta=90^\circ$ での対称性}\label{app:sym}
+%======================================================================
+$\theta=90^\circ$ ではレール中心は $\bm c_{1,2}=(0,\mp\ell/2,h)$ である．鏡映 $\mathcal M:y\to-y$ を考える．
+\begin{enumerate}
+  \item $\mathcal M$ は $\bm c_1\leftrightarrow\bm c_2$ を入れ替え，レール方向 $\es,\esp$（$xz$ 面内）と壁 $z=0$ を保つ．
+  \item Stokes 方程式と壁の境界条件は $\mathcal M$ で不変なので，Blake テンソルと自己移動度は
+  $\bm G(\mathcal M\bm r,\mathcal M\bm r_0)=\mathcal M\bm G(\bm r,\bm r_0)\mathcal M$ を満たす．拘束条件も不変．
+  \item したがって，駆動 $(f_1,f_2)=(\cos(\omega t+\delta),\cos\omega t)$ の解を $\mathcal M$ で写したものは，
+  位置 $\bm c_1$ のスライダーを $\cos\omega t$，位置 $\bm c_2$ のスライダーを $\cos(\omega t+\delta)$ で駆動した系の解である．
+  時間を $t\to t-\delta/\omega$ とずらすと，これは $(\cos(\omega t-\delta),\cos\omega t)$，つまり位相差 $-\delta$ の系である．
+  \item 流量 $q=\frac1\pi\sum_iz_iF_{x,i}$ は $\mathcal M$（$x,z$ 成分を変えない）でも時間のずらしでも周期平均が不変．
+\end{enumerate}
+よって $Q(\delta)=Q(-\delta)$．これは近似を使わない結果で，拘束力を流量に含める場合（exp09）でも成り立つ．
+なお $\theta\neq90^\circ$ では $\mathcal M$ で配置が写らないので，この縮退は起きない．
+
+\section{再現方法}
+\begin{itemize}
+  \item 記号計算の検算：\texttt{python3 notes/theory\_report/derive\_symbolic.py}（数秒）
+  \item 図と統計：\texttt{python3 notes/theory\_report/make\_figures.py}（約3分）．\\
+  入力は \texttt{output/exp08\_sweep\_theta\_phi\_l/}\allowbreak\texttt{20260702\_161501/}
+  \item PDF：\texttt{notes/theory\_report} で \texttt{lualatex theory\_report.tex} を2回
+\end{itemize}
+
+\paragraph{参考文献.}
+S.~Nakano, S.~Deguchi, D.~Matsunaga, ``Elastohydrodynamic coupling enhances flow generation by coordinated ciliary beating'' (2026, preprint).
+J.~R.~Blake, ``A note on the image system for a stokeslet in a no-slip boundary,'' Proc.\ Camb.\ Phil.\ Soc.\ \textbf{70}, 303 (1971).
+
+\end{document}

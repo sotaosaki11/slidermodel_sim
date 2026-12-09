@@ -1,5 +1,18 @@
 # slidermodel_sim
 
+繊毛の簡略化モデルに関する研究リポジトリ。いまは次の **2系統** がある。
+
+| 系統 | ディレクトリ | 内容 |
+|------|--------------|------|
+| 傾斜スライダー | [`cilia_simulation/`](cilia_simulation/) | 相対配置と位相差掃引による流量（既存・触らない） |
+| アイデア1 | [`ANN_simulation/`](ANN_simulation/) | 1本→並べる（A→B）。足場のみ。物理はこれから |
+
+研究ノートは [`notes/`](notes/) を共有する。
+
+---
+
+## cilia_simulation（傾斜スライダー）
+
 修士論文第4章の **1次元スライダーモデル**（繊毛簡略化モデル）を Python で段階的に再実装する。
 論文再現の目標は **正味流量 Q** および **最適位相差 Δ_opt** の再現（exp05 まで）。
 exp06 では **l\* 固定**のもと x–y 平面内の相対配置角 θ を `EXP06_LAYOUT_THETA` で指定し、θ に応じた流量最大化戦略（Δ_opt, Q_max）の相違を検証する。  
@@ -237,6 +250,19 @@ Research and educational use is permitted. Contact the author for other uses.
 ---
 
 # slidermodel_sim (English)
+
+This repository has **two tracks**:
+
+| Track | Directory | Role |
+|-------|-----------|------|
+| Tilted slider | [`cilia_simulation/`](cilia_simulation/) | Existing phase-sweep / layout study (leave as is) |
+| Idea 1 | [`ANN_simulation/`](ANN_simulation/) | Single cilium → clone (A→B); scaffold only for now |
+
+Shared notes live in [`notes/`](notes/).
+
+---
+
+## cilia_simulation (tilted slider)
 
 A staged Python reimplementation of the **1D slider model** (a simplified cilia model) from Chapter 4 of the master's thesis.
 The paper-reproduction goal is to reproduce the **net flow rate Q** and the **optimal phase difference Δ_opt** (through exp05).
