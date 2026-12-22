@@ -57,9 +57,10 @@
 | S2.1 | 方策インターフェース（S2.2a で観測を改訂） | **完了** |
 | S2.2a | 観測から時刻を除去（変位＋速度）＋閉ループ積分器 | **完了** |
 | S2.2b | 適応度評価器（固定物理時間窓の符号付き流量） | **完了** |
-| S2.3 | 最小の学習ループ | 未着手 |
-| S2.4 | 短時間学習で Q が上がる気配 | 未着手 |
-| S2.5 | 本番学習＋最良方策の保存 | 未着手 |
+| S2.3a | ネットワーク → Policy アダプタ（入力 4・出力 2、Γ で無次元化） | **完了** |
+| S2.3b | NEAT 学習ループ＋学習曲線・最良個体のネットワーク図 | **完了** |
+| S2.4 | 短時間学習で Q が上がる気配（設定の感度確認 exp03、δ_t = 8.0 を採用） | **完了** |
+| S2.5 | 本番学習＋最良方策の保存（exp04、tmux で実行） | 実行中 |
 | S2.6 | （任意）最小回路の記録 | 未着手 |
 
 ### M3 — 2本に増やす（→ exp03〜）＝B
@@ -88,10 +89,16 @@ ANN_simulation/
 │   ├── io_utils.py              # output/<exp>/<timestamp>/
 │   ├── policy.py                # 観測（変位・速度）・Policy
 │   ├── closed_loop.py           # S2.2a 方策を ZOH + RK4 で閉ループ積分
-│   └── fitness.py               # S2.2b 窓付き符号付き流量 = 適応度
+│   ├── fitness.py               # S2.2b 窓付き符号付き流量 = 適応度
+│   ├── network_policy.py        # S2.3a ネットワーク → Policy（neat-python 非依存）
+│   ├── neat_training.py         # S2.3b NEAT 学習（設定生成・並列評価・世代ごとの記録）
+│   └── neat_plots.py            # S2.3b 学習曲線・ネットワーク図
 ├── experiments/
-│   └── exp01_single_bead_spring.py   # M1: 相反 vs 非相反
-├── tests/                       # S1.1–S1.6, S2.1, S2.2a, S2.2b
+│   ├── exp01_single_bead_spring.py   # M1: 相反 vs 非相反
+│   ├── exp02_neat_learning.py        # S2.3b NEAT 学習（独立 n 回）
+│   ├── exp03_neat_sensitivity.py     # S2.4 設定の感度確認（δ_t × 変異幅）
+│   └── exp04_neat_production.py      # S2.5 本番学習（200 個体 × 1000 世代 × 10 回）
+├── tests/                       # S1.1–S1.6, S2.1, S2.2a, S2.2b, S2.3a, S2.3b
 └── output/
 ```
 
@@ -111,10 +118,10 @@ ANN_simulation/
 
 | 層 | 役割 | いまあるもの |
 |----|------|----------------|
-| `config/` | 実数の唯一の置き場 | EXP01_*、CLOSED_LOOP / EVAL_DEFAULTS |
-| `core/` | 段階横断の部品 | + `closed_loop`、`fitness` |
-| `experiments/` | 実行・保存 | exp01 |
-| `tests/` | ステップ合格条件 | S1.1–S1.6, S2.1, S2.2a, S2.2b |
+| `config/` | 実数の唯一の置き場 | EXP01_*、CLOSED_LOOP / EVAL / NEAT_DEFAULTS |
+| `core/` | 段階横断の部品 | + `closed_loop`、`fitness`、`network_policy`、`neat_training`、`neat_plots` |
+| `experiments/` | 実行・保存 | exp01〜exp04 |
+| `tests/` | ステップ合格条件 | S1.1–S1.6, S2.1, S2.2a, S2.2b, S2.3a, S2.3b, S2.4, S2.5 |
 
 ## 適応度の定義（S2.2）
 
@@ -126,10 +133,10 @@ V(t) = \int_0^t q_x\,dt',\qquad q_x = \frac{z F_x}{\pi\mu},\qquad
 $$
 
 - 向きは $+x$ に固定した符号付きの量（$|Q|$ ではない）。
-- 時間単位は $T_0 = 1/(\gamma_0 k)$（ばね緩和時間を Hartl の記号 $T_0$ で呼ぶ）。既定は $T_w = 10\,T_0$、$T_{\mathrm{eval}} = 40\,T_0$。
+- 時間単位は $T_0 = 1/(\gamma_0 k)$（ばね緩和時間を Hartl の記号 $T_0$ で呼ぶ）。既定は $T_w = 10\,T_0$、$T_{\mathrm{eval}} = 1000\,T_0$。窓が周期の整数倍でないときの最悪相対誤差は約 $1.3/N$（$N = T_{\mathrm{eval}}/$周期）で、周期 $\lesssim 75\,T_0$ なら 10% 以下。
 - **周期は使わない**。ANN の観測に時刻はなく（根元から見た位置と速度のみ）、周期は方策の結果として現れる。
 - 窓が周期の整数倍でないことによる誤差は $|\Delta\mathcal F| \le (\max\tilde V - \min\tilde V)/T_{\mathrm{eval}}$（$\tilde V$ は $V$ の周期成分）。前半・後半の窓の値も返し、定常性の診断に使う。
-- 方策は制御刻み $\Delta t_c = 0.01\,T_0$ ごとに呼ばれ、その間は力を保持する（ゼロ次ホールド）。速度は後退差分。
+- 方策は制御刻み $\Delta t_c = T_0$ ごとに呼ばれ、その間は力を保持する（ゼロ次ホールド）。速度は後退差分。Hartl の離散化（時刻 $t_i = i\,T_0$ で状態を見る）に合わせた値。
 - 駆動力は各成分を $[-F_{\max}, F_{\max}]$ にクリップする。壁侵入時のみ適応度をペナルティ値にする。
 
 ## セットアップ
@@ -141,6 +148,31 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python -m unittest discover tests -v
 ```
+
+## NEAT 学習の実行（S2.3b）
+
+```bash
+# 既定（NEAT_DEFAULTS どおり: 200 個体 × 1000 世代 × 独立 10 回、workers = コア数 - 1）
+python -m experiments.exp02_neat_learning
+# 短い試走
+python -m experiments.exp02_neat_learning --runs 1 --generations 20 --pop-size 30 --workers 4
+```
+
+本番は `exp04_neat_production`（`--workers` 必須。サーバーでは tmux の中で実行する）:
+
+```bash
+tmux new -s exp04
+cd /data/osaki/slidermodel_sim/ANN_simulation
+python3 -m experiments.exp04_neat_production --workers 60 --seed 100 2>&1 | tee ~/exp04.log
+# Ctrl-b のあと d で離脱 / 戻るには tmux attach -t exp04
+```
+
+`output/exp02_neat_learning/<日時>/run_XX/`（本番は `exp04_neat_production`）に、学習曲線 `fitness_history.png`
+（横軸=世代、縦軸=流量 Q。全個体の平均 ±1 標準偏差、各世代の最大、最良個体の★）、
+最良個体のネットワーク図 `best_network.png`（出力に効く構造だけを描く。遺伝子に残っていても、有効な結合で入力から出力へつながらない隠れニューロン・結合は描かず、数にも入れない。`core.neat_training.effective_structure`。描き直しは `python -m experiments.replot_best_networks <日時フォルダ>`）、最良個体の軌道 `best_trajectory.png`
+（x–z 面の軌道と向き、位置・駆動力の時間変化、累積体積と傾き = 適応度）と `best_trajectory.csv`、`history.csv`、`best_genome.pkl/json`、
+`neat_config.cfg` が保存される。入力は $(d_x, d_z, v_x, v_z)$（$\Gamma$, $\Gamma/T_0$ で無次元化）、
+出力は $(F_x, F_z)$ に $F_{\max}$ を掛けたもの。活性化は $\tanh(x)$。
 
 ## 既存パッケージとの違い
 

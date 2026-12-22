@@ -42,6 +42,10 @@ from core.policy import Observation
 from core.solver import RelaxationConfig, integrate_spring_relaxation
 
 
+# 検証専用: 人駆動軌道の出力密度 [点 / T_0]（従来の 20001 点 / 60 T_0 に相当）
+HUMAN_SAMPLES_PER_T0: float = 20000.0 / 60.0
+
+
 def _oscillation_span(t: np.ndarray, q_x: np.ndarray, Q: float, t_from: float) -> float:
     """Ṽ = V - Q t の振れ幅 / Peak-to-peak of the periodic part of V."""
     volume = cumulative_volume(t, q_x)
@@ -87,8 +91,10 @@ class TestS22bFitness(unittest.TestCase):
         F_0 = float(EXP01_DRIVE_DEFAULTS["F_0"])
         omega = float(EXP01_DRIVE_DEFAULTS["omega"])
         cls.period = 2.0 * math.pi / omega
-        t_long = 60.0 * cls.T0
-        relax = RelaxationConfig(t_end=t_long, n_eval=20001, mobility="wall")
+        # 軌道は既定の評価窓（T_w + T_eval）を覆う長さ。出力密度は従来（60 T_0 に 20001 点）と同じ。
+        t_long = cls.config.t_total
+        n_eval = int(round(t_long / cls.T0 * HUMAN_SAMPLES_PER_T0)) + 1
+        relax = RelaxationConfig(t_end=t_long, n_eval=n_eval, mobility="wall")
         cls.human = integrate_spring_relaxation(
             cls.params.root_position,
             cls.params,

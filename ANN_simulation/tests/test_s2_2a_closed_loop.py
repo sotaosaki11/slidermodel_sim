@@ -3,11 +3,18 @@ S2.2a: closed-loop integrator (ZOH + fixed-step RK4).
 
 物理的期待:
 1) T_0 = 1/(γ₀ k)。
-2) ゼロ方策・bare 移動度で、指数緩和 d(t) = d0 exp(-t/T_0) と一致。
-3) 観測速度は v_0 = 0、その後は実際の dr/dt に近い。
-4) 速度を使わない方策では、Δt_c → 0 で連続版（solve_ivp）に O(Δt_c) で収束。
-5) 壁へ押し込む方策は penetrated=True で打ち切られ、例外にならない。
+2) ゼロ方策・bare 移動度で、指数緩和 d(t) = d0 exp(-t/T_0) と一致
+   （積分器の精度確認なので、検証用の細かい制御刻み FINE_DT_T0 で行う）。
+3) 観測速度は v_0 = 0、その後は制御刻みの後退差分 v_1 = (r(Δt_c) - r(0)) / Δt_c
+   （軌道から厳密に一致）。解析式 d0 (exp(-Δt_c/T_0) - 1) / Δt_c とは RK4 誤差内で一致。
+4) 速度を使わない方策では、Δt_c → 0 で連続版（solve_ivp）に O(Δt_c) で収束
+   （検証用の細かい刻み FINE_DT_T0 を基準に粗くしていく）。
+5) 壁へ押し込む方策は penetrated=True で打ち切られ、例外にならない
+   （F_max/k > h - a となるよう、ばねを弱くした条件で確認）。
 6) 方策の生出力は各成分が [-F_max, F_max] にクリップされる。
+7) 既定の F_max/k < h - a では、下向き上限力を出し続けても z ≥ h - F_max/k で壁に届かない。
+
+FINE_DT_T0 は検証専用の値で、既定の制御刻み（config の dt_control_T0）とは別。
 """
 
 from __future__ import annotations
@@ -28,6 +35,10 @@ from core.bead import BeadParameters
 from core.closed_loop import ClosedLoopConfig, integrate_closed_loop
 from core.policy import Observation, policy_to_drive
 from core.solver import RelaxationConfig, integrate_spring_relaxation
+
+
+# 検証専用: 積分器の精度・収束を見るための細かい制御刻み / Fine step for accuracy checks only.
+FINE_DT_T0: float = 1.0e-2
 
 
 def _zero_policy(obs: Observation) -> np.ndarray:
@@ -74,7 +85,7 @@ class TestS22aClosedLoop(unittest.TestCase):
         result = integrate_closed_loop(
             _zero_policy,
             self.params,
-            self._config(5.0, mobility="bare"),
+            self._config(5.0, mobility="bare", dt_c=FINE_DT_T0 * self.T0),
             r_init=self.params.root_position + d0,
         )
         expected = self.params.root_position + d0 * np.exp(-result.t / self.T0)[:, None]
@@ -89,14 +100,18 @@ class TestS22aClosedLoop(unittest.TestCase):
             return np.zeros(3)
 
         d0 = np.array([0.1, 0.0, 0.0])
-        integrate_closed_loop(
+        result = integrate_closed_loop(
             recorder,
             self.params,
             self._config(1.0, mobility="bare"),
             r_init=self.params.root_position + d0,
         )
         np.testing.assert_array_equal(seen[0], np.zeros(3))
-        expected_v1 = -d0 / self.T0 * np.exp(-0.5 * self.dt_c / self.T0)
+        # 定義どおりの後退差分: v_1 = (r(Δt_c) - r(0)) / Δt_c（軌道から厳密に一致）
+        v1_def = (result.r[self.n_sub] - result.r[0]) / self.dt_c
+        np.testing.assert_allclose(seen[1], v1_def, rtol=1e-12, atol=0.0)
+        # 解析解（bare・ゼロ方策: r(Δt_c) = r0 + d0 exp(-Δt_c/T_0)）との一致は RK4 の打ち切り誤差内
+        expected_v1 = d0 * (np.exp(-self.dt_c / self.T0) - 1.0) / self.dt_c
         np.testing.assert_allclose(seen[1], expected_v1, rtol=1e-4, atol=0.0)
 
     def test_converges_to_continuous_policy(self) -> None:
@@ -111,11 +126,12 @@ class TestS22aClosedLoop(unittest.TestCase):
             drive=policy_to_drive(_soft_restoring),
         )
         errors = []
+        fine = FINE_DT_T0 * self.T0
         for factor in (4.0, 2.0, 1.0):
             result = integrate_closed_loop(
                 _soft_restoring,
                 self.params,
-                self._config(t_end_T0, dt_c=factor * self.dt_c),
+                self._config(t_end_T0, dt_c=factor * fine),
                 r_init=r_init,
             )
             errors.append(float(np.linalg.norm(result.r[-1] - reference.r[-1])))
@@ -124,14 +140,41 @@ class TestS22aClosedLoop(unittest.TestCase):
         self.assertLess(errors[2], 5e-3)
 
     def test_wall_penetration_is_flagged(self) -> None:
+        # F_max/k > h - a となるようにばねを弱くして、下向き上限力が壁に届く条件にする
+        soft = BeadParameters.from_dict({**EXP01_DEFAULTS, "k": 0.5 * self.F_max / self.params.h})
+        T0 = soft.T_0
+
         def push_down(obs: Observation) -> np.ndarray:
             return np.array([0.0, 0.0, -2.0 * self.F_max])
 
-        result = integrate_closed_loop(push_down, self.params, self._config(10.0))
+        config = ClosedLoopConfig(
+            t_end=10.0 * T0,
+            dt_control=self.dt_c * T0 / self.T0,
+            n_substeps=self.n_sub,
+            F_max=self.F_max,
+        )
+        result = integrate_closed_loop(push_down, soft, config)
         self.assertTrue(result.penetrated)
-        self.assertLess(result.t[-1], 10.0 * self.T0)
-        self.assertTrue(np.all(result.r[:, 2] > self.params.a))
+        self.assertLess(result.t[-1], 10.0 * T0)
+        self.assertTrue(np.all(result.r[:, 2] > soft.a))
         self.assertLessEqual(float(np.max(np.abs(result.F_drive))), self.F_max + 1e-12)
+
+    def test_default_Fmax_never_reaches_wall(self) -> None:
+        """
+        既定の F_max / k < h - a なら、どんな方策でも z ≥ h - F_max/k > a（壁に当たらない）。
+
+        z 方向は他成分と独立に過減衰で動くため、下向き上限力を出し続けた場合が最悪。
+        """
+        self.assertLess(self.F_max / self.params.k, self.params.h - self.params.a)
+
+        def push_down(obs: Observation) -> np.ndarray:
+            return np.array([0.0, 0.0, -2.0 * self.F_max])
+
+        result = integrate_closed_loop(push_down, self.params, self._config(30.0))
+        self.assertFalse(result.penetrated)
+        z_floor = self.params.h - self.F_max / self.params.k
+        self.assertGreaterEqual(float(result.r[:, 2].min()), z_floor - 1e-9)
+        self.assertGreater(float(result.r[:, 2].min()), self.params.a)
 
     def test_drive_is_clipped_to_F_max(self) -> None:
         def too_strong(obs: Observation) -> np.ndarray:

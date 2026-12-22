@@ -165,6 +165,20 @@ class FitnessConfig:
         """必要な積分時間 T_w + T_eval / Total integration time."""
         return self.T_warm + self.T_eval
 
+    def closed_loop_config(self) -> ClosedLoopConfig:
+        """
+        この評価と同じ閉ループ積分設定 / The closed-loop settings used by this evaluation.
+
+        適応度の評価と軌道の再現（作図用）で同じ積分を使うために 1 か所にまとめる。
+        """
+        return ClosedLoopConfig(
+            t_end=self.t_total,
+            dt_control=self.dt_control,
+            n_substeps=self.n_substeps,
+            F_max=self.F_max,
+            mobility=self.mobility,
+        )
+
 
 @dataclass(frozen=True)
 class FitnessResult:
@@ -259,13 +273,7 @@ def evaluate_policy(
     result = integrate_closed_loop(
         policy,
         params,
-        ClosedLoopConfig(
-            t_end=config.t_total,
-            dt_control=config.dt_control,
-            n_substeps=config.n_substeps,
-            F_max=config.F_max,
-            mobility=config.mobility,
-        ),
+        config.closed_loop_config(),
         r_init=r_init,
     )
     return _summarize(
