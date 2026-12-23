@@ -60,8 +60,8 @@
 | S2.3a | ネットワーク → Policy アダプタ（入力 4・出力 2、Γ で無次元化） | **完了** |
 | S2.3b | NEAT 学習ループ＋学習曲線・最良個体のネットワーク図 | **完了** |
 | S2.4 | 短時間学習で Q が上がる気配（設定の感度確認 exp03、δ_t = 8.0 を採用） | **完了** |
-| S2.5 | 本番学習＋最良方策の保存（exp04、tmux で実行） | 実行中 |
-| S2.6 | （任意）最小回路の記録 | 未着手 |
+| S2.5 | 本番学習＋最良方策の保存（exp04、全結合開始・削除なし） | **完了** |
+| S2.6 | 疎結合開始＋追加・削除ありの本番学習（exp05、Hartl et al. 準拠） | 実行中 |
 
 ### M3 — 2本に増やす（→ exp03〜）＝B
 
@@ -97,8 +97,9 @@ ANN_simulation/
 │   ├── exp01_single_bead_spring.py   # M1: 相反 vs 非相反
 │   ├── exp02_neat_learning.py        # S2.3b NEAT 学習（独立 n 回）
 │   ├── exp03_neat_sensitivity.py     # S2.4 設定の感度確認（δ_t × 変異幅）
-│   └── exp04_neat_production.py      # S2.5 本番学習（200 個体 × 1000 世代 × 10 回）
-├── tests/                       # S1.1–S1.6, S2.1, S2.2a, S2.2b, S2.3a, S2.3b
+│   ├── exp04_neat_production.py      # S2.5 本番学習（全結合開始・削除なし）
+│   └── exp05_neat_sparse.py          # S2.6 本番学習（疎結合開始＋追加・削除あり：Hartl et al. 準拠）
+├── tests/                       # S1.1–S1.6, S2.1, S2.2a, S2.2b, S2.3a, S2.3b, S2.4, S2.5, S2.6
 └── output/
 ```
 
@@ -158,13 +159,13 @@ python -m experiments.exp02_neat_learning
 python -m experiments.exp02_neat_learning --runs 1 --generations 20 --pop-size 30 --workers 4
 ```
 
-本番は `exp04_neat_production`（`--workers` 必須。サーバーでは tmux の中で実行する）:
+本番は `exp04_neat_production`（全結合開始・削除なし）または `exp05_neat_sparse`（疎結合 2/8 本開始＋構造の追加・削除あり、`EXP05_NEAT_DEFAULTS`）を使う（`--workers` 必須。サーバーでは tmux の中で実行する）:
 
 ```bash
-tmux new -s exp04
+tmux new -s exp05
 cd /data/osaki/slidermodel_sim/ANN_simulation
-python3 -m experiments.exp04_neat_production --workers 60 --seed 100 2>&1 | tee ~/exp04.log
-# Ctrl-b のあと d で離脱 / 戻るには tmux attach -t exp04
+python3 -m experiments.exp05_neat_sparse --workers 60 --seed 100 2>&1 | tee ~/exp05.log
+# Ctrl-b のあと d で離脱 / 戻るには tmux attach -t exp05
 ```
 
 `output/exp02_neat_learning/<日時>/run_XX/`（本番は `exp04_neat_production`）に、学習曲線 `fitness_history.png`

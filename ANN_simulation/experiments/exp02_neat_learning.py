@@ -100,6 +100,7 @@ def run_experiment(
     base_seed: int,
     output_base: Path | str = OUTPUT_BASE,
     exp_name: str = EXP_NAME,
+    neat_settings: Mapping[str, Any] = NEAT_DEFAULTS,
 ) -> Path:
     """
     独立な NEAT 学習を n_runs 回行い、グラフと最良個体を保存する。
@@ -119,7 +120,9 @@ def run_experiment(
     output_base : Path or str
         出力ルート。
     exp_name : str
-        出力フォルダ名（output/<exp_name>/<日時>/）。本番学習（exp04）が同じ処理を別名で使う。
+        出力フォルダ名（output/<exp_name>/<日時>/）。本番学習（exp04, exp05）が同じ処理を別名で使う。
+    neat_settings : mapping
+        NEAT の設定辞書（既定は NEAT_DEFAULTS。exp05 では EXP05_NEAT_DEFAULTS を渡す）。
 
     Returns
     -------
@@ -138,7 +141,7 @@ def run_experiment(
             "bead": EXP01_DEFAULTS,
             "eval": EVAL_DEFAULTS,
             "fitness_config": asdict(fit_config),
-            "neat": NEAT_DEFAULTS,
+            "neat": dict(neat_settings),
             "output": NEAT_OUTPUT_DEFAULTS,
             "n_runs": n_runs,
             "n_generations": n_generations,
@@ -154,7 +157,7 @@ def run_experiment(
         sub = run_dir / f"run_{i + 1:02d}"
         sub.mkdir()
         config_path = sub / "neat_config.cfg"
-        config_path.write_text(build_config_text(NEAT_DEFAULTS, pop_size, seed), encoding="utf-8")
+        config_path.write_text(build_config_text(neat_settings, pop_size, seed), encoding="utf-8")
         config = load_neat_config(config_path)
 
         logger.info("run %d/%d (seed %d)", i + 1, n_runs, seed)

@@ -211,3 +211,26 @@ NEAT_SENSITIVITY_DEFAULTS: dict[str, list[float] | int] = {
     "n_runs": 5,
     "n_generations": 100,
 }
+
+# ==========================================
+# 11. EXP05_NEAT_DEFAULTS（疎結合開始＋追加・削除あり：Hartl et al. 準拠）
+# ==========================================
+# exp04（全結合 8 本から開始・削除なし）を残したまま、Hartl et al. (PNAS 2021) の方針
+# （疎な初期結合から始め、結合・ノードの追加と削除の両方で最小構造を探す）に合わせた設定
+# （すべてユーザー確認済み）:
+#   - initial_connection = "partial_direct 0.25": 4 入力 × 2 出力 = 8 本のうち 25%（各個体ランダムな
+#     2 本）から開始（Hartl SI Fig. S2 の第 0 世代 2〜4 / 12 本と同等の比率）。
+#   - 構造の追加・削除率: 筆頭著者 Hartl の 2021 年 NEAT コード（bhartl/NeurEvo, neat_util.py）の
+#     既定値（conn 追加 0.07・削除 0.075、node 追加 0.025・削除 0.03、enabled 反転 0.0）。
+#   - 活性化関数: 全ニューロン tanh_plain = tanh(x) 固定（同グループの 2025・2026 年続編と同じ）。
+#   - それ以外（規模 200×1000×10、δ_t = 8.0、変異幅 2.5、species_elitism = 2 等）は NEAT_DEFAULTS を継承。
+
+EXP05_NEAT_DEFAULTS: dict[str, float | int | str | bool] = {
+    **NEAT_DEFAULTS,
+    "initial_connection": "partial_direct 0.25",
+    "conn_add_prob": 0.07,
+    "conn_delete_prob": 0.075,
+    "node_add_prob": 0.025,
+    "node_delete_prob": 0.03,
+}
+
